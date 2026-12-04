@@ -1,8 +1,8 @@
-# cardPers · PL03
+# cardPers · PL04
 
 Cartão pessoal em React, feito nas aulas de **Programação Web Avançada para Front-End** (PWAFE), ISTEC Porto, 2026/2027.
 
-Nesta prática (PL03 · Estado, eventos e formulários) a lista de projectos deixa de estar fixa no ficheiro e passa a ser gerida pelo utilizador.
+Nesta prática (PL04 · Efeitos e dados de uma API) a lista de projectos deixa de vir do ficheiro `data/projetos.ts` e passa a vir de uma API, com `useEffect`. O acesso à API fica isolado em `src/services/api.ts`.
 
 **Autora:** Daniane Souza · Desenvolvimento de Software, 2.º ano  
 **Docente:** Mário Amorim
@@ -16,6 +16,9 @@ Nesta prática (PL03 · Estado, eventos e formulários) a lista de projectos dei
 
 ## Funcionalidades
 
+- Projectos obtidos de [JSONPlaceholder](https://jsonplaceholder.typicode.com/todos?_limit=8) e convertidos para o tipo `Projeto`
+- Três estados do pedido: a carregar, erro (com o código devolvido) e lista
+- Pedido cancelado com `AbortController` quando se sai da página
 - Lista de projectos guardada em `useState`
 - Botão para alternar entre **Concluído** e **Em curso**
 - Botão para **remover** um projecto
@@ -47,8 +50,17 @@ Para gerar a versão de produção:
 npm run build
 ```
 
-## Entrega
+## Estrutura
 
-- Ramo: `pl03`
-- [`respostas.md`](respostas.md): tabela do exercício 5 e resposta do exercício 2
-- [`AI_USAGE.md`](AI_USAGE.md): registo do uso de IA
+```
+src/
+├── components/     componentes reutilizáveis (Avatar, Etiqueta, Seccao)
+├── data/           tipo Projeto e dados do perfil
+├── pages/          páginas das rotas
+└── services/
+    └── api.ts      endereço da API, pedido e conversão para Projeto
+```
+
+## Uso de IA
+
+Ver [`AI_USAGE.md`](AI_USAGE.md).

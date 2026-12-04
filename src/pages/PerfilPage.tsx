@@ -3,29 +3,19 @@ import Etiqueta from "../components/Etiqueta";
 import Seccao from "../components/Seccao";
 import { perfil } from "../data/perfil";
 // import { projetos } from "../data/projetos";
-import { projetos, type Projeto } from "../data/projetos";
+import { type Projeto } from "../data/projetos";
+import { obterProjetos } from "../services/api";
 import React, { useState, useEffect } from "react";
 
 type Filtro = `todos` | `concluidos` | `emCurso`;
-// O tipo Utilizador é o mesmo que o que vem do ficheiro perfil.ts
-type Utilizador = {
-  id: number;
-  name: string;
-  email: string;
-  company: {
-    name: string;
-  };
-};
-
-const URL_API = "https://jsonplaceholder.typicode.com/users";
 
 function PerfilPage() {
   const navigate = useNavigate();
 
   const [filtro, setFiltro] = useState<Filtro>("todos");
 
-  //Guarda primeiro a lista recebida da API
-  const [dados, setDados] = useState<Utilizador[]>([]);
+  // A lista começa vazia. Os dados vêm da API
+  const [listaProjetos, setListaProjetos] = useState<Projeto[]>([]);
 
   //Começa a true porque no início ainda não se recebeu nada da API
   const [aCarregar, setaCarregar] = useState(true);
@@ -39,9 +29,9 @@ function PerfilPage() {
     document.title = `${perfil.nome} | Perfil`;
     console.log("O efeito correu");
     console.log("O filtro atual é", filtro);
-  }, [filtro]); // O efeito corre sempre que o filtro muda
+  }, [filtro]); // O efeito corre a primeira vez e sempre que o filtro mudar
 
-  // Este efeito pede aos utilizadores quando a página é apresentada
+  // Este efeito pede os projectos quando a página é apresentada
   useEffect(() => {
     //Permite cancelar a requisição se o utilizador sair da página antes de receber a resposta
     const controller = new AbortController();
@@ -49,25 +39,18 @@ function PerfilPage() {
     //Pede os dados à API
     async function pedirDados() {
       try {
-        // Faz a requisição à API
-        const resposta = await fetch(URL_API, { signal: controller.signal });
+        // Uma linha. O componente não sabe o endereço nem o formato da API
+        const projetosDaApi = await obterProjetos(controller.signal);
 
-        //O getch não lança o erro automaticamente, por isso é preciso verificar o status da resposta
-        if (!resposta.ok) {
-          throw new Error(`Erro na requisição: ${resposta.status}`);
-        }
-        // Converte a resposta JSON em uma lista de utilizadores
-        const listaUtilizadores: Utilizador[] = await resposta.json();
-
-        //Guarda a lista de utilizadores no estado
-        setDados(listaUtilizadores);
+        //Guarda a lista de projectos no estado
+        setListaProjetos(projetosDaApi);
       } catch (falha) {
         //Não é preciso fazer nada se a requisição foi cancelada
         if (!controller.signal.aborted) {
           setErro(
             falha instanceof Error
               ? falha.message
-              : "Não foi possível carregar os dados",
+              : "Não foi possível carregar os projectos",
           );
         }
       } finally {
@@ -88,8 +71,6 @@ function PerfilPage() {
   // porque no início o utilizador ainda não escreveu nada
 
   const [pesquisa, setPesquisa] = useState("");
-  // A lista deixar de ser o ficheiro e passa a ser o estado
-  const [listaProjetos, setListaProjetos] = useState<Projeto[]>(projetos);
   // Mensagem de sucesso
   const [mensagem, setMensagem] = useState("");
 
@@ -220,35 +201,6 @@ function PerfilPage() {
         </div>
 
         <div className="mt-8">
-          <Seccao titulo="Utilizadores da API">
-            {/* Enquanto esperamos pela resposta */}
-            {aCarregar && <p>A carregar utilizadores...</p>}
-
-            {/* Se o pedido falhou, mostra a mensagem de erro */}
-            {!aCarregar && erro !== "" && (
-              <p role="alert" className="text-red-700">
-                Erro: {erro}
-              </p>
-            )}
-
-            {/* Se terminou sem erro, mostra a lista */}
-            {!aCarregar && erro === "" && (
-              <ul className="space-y-3">
-                {dados.map((utilizador) => (
-                  <li
-                    key={utilizador.id}
-                    className="rounded-lg border border-slate-200 p-3">
-                    <p className="font-bold">{utilizador.name}</p>
-                    <p>{utilizador.email}</p>
-                    <p>Empresa: {utilizador.company.name}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Seccao>
-        </div>
-
-        <div className="mt-8">
           <Seccao
             titulo={`Projetos (${projetosVisiveis.length} de ${totalProjetos} · ${totalConcluidos} concluídos)`}>
             {/* O campo de pesquisa, por cima dos botões */}
@@ -363,52 +315,73 @@ function PerfilPage() {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {projetosVisiveis.length > 0 ? (
-                projetosVisiveis.map((projeto) => (
-                  <article
-                    key={projeto.id}
-                    className="flex flex-col rounded-xl border border-slate-200 p-4">
-                    <h3 className="font-bold text-slate-800">{projeto.nome}</h3>
+            {/* Enquanto esperamos pela resposta */}
+            {aCarregar && (
+              <p className="py-8 text-center text-slate-500">
+                A carregar projectos...
+              </p>
+            )}
 
-                    <p className="mt-2 text-sm text-slate-500">
-                      {projeto.descricao}
-                    </p>
+            {/* Se o pedido falhou, mostra a mensagem de erro */}
+            {!aCarregar && erro !== "" && (
+              <p
+                role="alert"
+                className="rounded-lg bg-red-100 px-4 py-3 text-red-800">
+                {erro}
+              </p>
+            )}
 
-                    <div className="mt-auto flex flex-wrap gap-2 pt-3">
-                      {projeto.tecnologias.map((tecnologia) => (
-                        <Etiqueta key={tecnologia} texto={tecnologia} />
-                      ))}
+            {/* Se terminou sem erro, mostra a grelha */}
+            {!aCarregar && erro === "" && (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {projetosVisiveis.length > 0 ? (
+                  projetosVisiveis.map((projeto) => (
+                    <article
+                      key={projeto.id}
+                      className="flex flex-col rounded-xl border border-slate-200 p-4">
+                      <h3 className="font-bold text-slate-800">
+                        {projeto.nome}
+                      </h3>
 
-                      {projeto.concluido ? (
-                        <Etiqueta texto="Concluído" destaque />
-                      ) : (
-                        <Etiqueta texto="Em curso" variante="emCurso" />
-                      )}
-                    </div>
+                      <p className="mt-2 text-sm text-slate-500">
+                        {projeto.descricao}
+                      </p>
 
-                    <div className="mt-4 flex gap-2">
-                      {/* O texto do botão muda conforme o estado do projecto */}
-                      <button
-                        onClick={() => alternarProjeto(projeto.id)}
-                        className="rounded-lg bg-slate-700 px-4 py-2 font-semibold text-white hover:bg-slate-800">
-                        {projeto.concluido ? "Reabrir" : "Concluir"}
-                      </button>
+                      <div className="mt-auto flex flex-wrap gap-2 pt-3">
+                        {projeto.tecnologias.map((tecnologia) => (
+                          <Etiqueta key={tecnologia} texto={tecnologia} />
+                        ))}
 
-                      <button
-                        onClick={() => removerProjeto(projeto.id)}
-                        className="rounded-lg bg-slate-100 px-4 py-2 font-semibold text-slate-700 hover:bg-slate-200">
-                        Remover
-                      </button>
-                    </div>
-                  </article>
-                ))
-              ) : (
-                <p className="text-slate-600 sm:col-span-2">
-                  Não há projetos para este filtro.
-                </p>
-              )}
-            </div>
+                        {projeto.concluido ? (
+                          <Etiqueta texto="Concluído" destaque />
+                        ) : (
+                          <Etiqueta texto="Em curso" variante="emCurso" />
+                        )}
+                      </div>
+
+                      <div className="mt-4 flex gap-2">
+                        {/* O texto do botão muda conforme o estado do projecto */}
+                        <button
+                          onClick={() => alternarProjeto(projeto.id)}
+                          className="rounded-lg bg-slate-700 px-4 py-2 font-semibold text-white hover:bg-slate-800">
+                          {projeto.concluido ? "Reabrir" : "Concluir"}
+                        </button>
+
+                        <button
+                          onClick={() => removerProjeto(projeto.id)}
+                          className="rounded-lg bg-slate-100 px-4 py-2 font-semibold text-slate-700 hover:bg-slate-200">
+                          Remover
+                        </button>
+                      </div>
+                    </article>
+                  ))
+                ) : (
+                  <p className="text-slate-600 sm:col-span-2">
+                    Não há projetos para este filtro.
+                  </p>
+                )}
+              </div>
+            )}
           </Seccao>
         </div>
 
